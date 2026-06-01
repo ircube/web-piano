@@ -1,33 +1,45 @@
-export const KEY_MAP: Record<string, string> = {
-  "1": "C2",
-  "2": "D2",
-  "3": "E2",
-  "4": "F2",
-  "5": "G2",
-  "6": "A2",
-  "7": "B2",
-  "8": "C3",
-  "9": "D3",
-  "0": "E3",
-  "-": "F3",
-  "=": "G3",
-};
+export type CategoryType =
+  | "idiophones"
+  | "membranophones"
+  | "chordophones"
+  | "aerophones";
 
-export const ORDERED_KEYS = [
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "0",
-  "-",
-  "=",
+export const CATEGORIES: CategoryType[] = [
+  "idiophones",
+  "membranophones",
+  "chordophones",
+  "aerophones",
 ];
 
-export type InstrumentType = "piano" | "guitar" | "drums";
+export const INSTRUMENT_OPTIONS: Record<CategoryType, string[]> = {
+  idiophones: ["Piano", "Marimba", "Vibraphone"],
+  membranophones: ["Drums", "Tabla", "Bongos"],
+  chordophones: ["Guitar", "Cello", "Harp"],
+  aerophones: ["Flute", "Trumpet", "Pipe Organ"],
+};
 
-export const INSTRUMENTS: InstrumentType[] = ["piano", "guitar", "drums"];
+export const ROW_MAP: Record<CategoryType, string[]> = {
+  idiophones: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="],
+  membranophones: ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+  chordophones: ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";"],
+  aerophones: ["z", "x", "c", "v", "b", "n", "m", ",", ".", "/"],
+};
+
+// Maps a specific key to its category and note
+export const KEY_TO_NOTE: Record<
+  string,
+  { category: CategoryType; note: string }
+> = {};
+
+const SCALE = ["C", "D", "E", "F", "G", "A", "B"];
+
+CATEGORIES.forEach((cat, rowIndex) => {
+  const row = ROW_MAP[cat];
+  row.forEach((key, colIndex) => {
+    // Each row starts at a different octave
+    const baseOctave = 2 + rowIndex;
+    const noteName = SCALE[colIndex % 7];
+    const octave = baseOctave + Math.floor(colIndex / 7);
+    KEY_TO_NOTE[key] = { category: cat, note: `${noteName}${octave}` };
+  });
+});

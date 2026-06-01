@@ -1,26 +1,160 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import * as Tone from "tone";
-import type { InstrumentType } from "../constants/keyMap";
+import type { CategoryType } from "../constants/keyMap";
 
 export const useSoundEngine = () => {
-  const [currentInstrument, setCurrentInstrument] =
-    useState<InstrumentType>("piano");
   const [isStarted, setIsStarted] = useState(false);
+  const [selectedInstruments, setSelectedInstruments] = useState<
+    Record<CategoryType, string>
+  >({
+    idiophones: "Piano",
+    membranophones: "Drums",
+    chordophones: "Guitar",
+    aerophones: "Flute",
+  });
 
-  const instruments = useRef<Record<InstrumentType, Tone.PolySynth> | null>(
-    null,
-  );
+  const categorySynths = useRef<Record<CategoryType, Tone.PolySynth | null>>({
+    idiophones: null,
+    membranophones: null,
+    chordophones: null,
+    aerophones: null,
+  });
+
   const limiter = useRef<Tone.Limiter | null>(null);
   const eq = useRef<Tone.EQ3 | null>(null);
 
+  const createSynthForInstrument = useCallback(
+    (category: CategoryType, instrument: string) => {
+      let synth: any;
+
+      switch (category) {
+        case "idiophones":
+          if (instrument === "Piano") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: {
+                type: "fatcustom",
+                partials: [1, 0.5, 0.3],
+                spread: 15,
+                count: 3,
+              },
+              envelope: {
+                attack: 0.02,
+                decay: 0.1,
+                sustain: 0.3,
+                release: 1.5,
+              },
+              volume: -4,
+            });
+          } else if (instrument === "Marimba") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sine" },
+              envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.2 },
+              volume: 0,
+            });
+          } else {
+            // Vibraphone
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sine" },
+              envelope: {
+                attack: 0.01,
+                decay: 0.5,
+                sustain: 0.5,
+                release: 1.5,
+              },
+              volume: -2,
+            });
+          }
+          break;
+
+        case "membranophones":
+          synth = new Tone.PolySynth(Tone.MembraneSynth, {
+            octaves: 1.5,
+            pitchDecay: 0.02,
+            envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.4 },
+            volume: 2,
+          });
+          break;
+
+        case "chordophones":
+          if (instrument === "Guitar") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "fatsawtooth", count: 3, spread: 20 },
+              envelope: {
+                attack: 0.02,
+                decay: 0.8,
+                sustain: 0.1,
+                release: 1.5,
+              },
+              volume: -6,
+            });
+          } else if (instrument === "Cello") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sawtooth" },
+              envelope: { attack: 0.2, decay: 0.2, sustain: 0.8, release: 0.5 },
+              volume: -8,
+            });
+          } else {
+            // Harp
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "triangle" },
+              envelope: { attack: 0.01, decay: 1, sustain: 0, release: 1 },
+              volume: -2,
+            });
+          }
+          break;
+
+        case "aerophones":
+          if (instrument === "Flute") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sine" },
+              envelope: { attack: 0.1, decay: 0.1, sustain: 0.8, release: 0.2 },
+              volume: -2,
+            });
+          } else if (instrument === "Trumpet") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "sawtooth" },
+              envelope: { attack: 0.1, decay: 0.1, sustain: 0.6, release: 0.1 },
+              volume: -10,
+            });
+          } else if (instrument === "Pipe Organ") {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: {
+                type: "fatcustom",
+                partials: [1, 1, 1, 1],
+                spread: 10,
+                count: 4,
+              },
+              envelope: { attack: 0.1, decay: 0.1, sustain: 1, release: 0.5 },
+              volume: -12,
+            });
+          } else {
+            // Accordion
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "fatsawtooth", count: 2, spread: 5 },
+              envelope: {
+                attack: 0.05,
+                decay: 0.1,
+                sustain: 0.8,
+                release: 0.2,
+              },
+              volume: -10,
+            });
+          }
+          break;
+      }
+
+      if (eq.current) {
+        synth.connect(eq.current);
+      }
+      return synth;
+    },
+    [],
+  );
+
   const initInstruments = useCallback(() => {
-    if (instruments.current) return;
+    if (limiter.current) return;
 
-    // Create a chain: Instrument -> EQ -> Limiter -> Destination
     limiter.current = new Tone.Limiter(-3).toDestination();
-
-    // EQ to help balance bass/treble
-    // Boosting lows slightly and cutting harsh highs to balance volume perception
     eq.current = new Tone.EQ3({
       low: 4,
       mid: 0,
@@ -29,135 +163,84 @@ export const useSoundEngine = () => {
       highFrequency: 2500,
     }).connect(limiter.current);
 
-    // PIANO: Use a richer oscillator (FMSynth or FatSynth) for more harmonics
-    const piano = new Tone.PolySynth(Tone.Synth, {
-      oscillator: {
-        type: "fatcustom",
-        partials: [1, 0.5, 0.3, 0.2, 0.1], // Adds harmonics for a more "piano-like" complexity
-        spread: 15,
-        count: 3,
-      },
-      envelope: {
-        attack: 0.015,
-        decay: 0.2,
-        sustain: 0.4,
-        release: 1.2,
-      },
-      volume: -4, // Base volume adjustment
-    }).connect(eq.current);
-
-    // GUITAR: Plucked feel with sawtooth and a bit of noise/detune
-    const guitar = new Tone.PolySynth(Tone.Synth, {
-      oscillator: {
-        type: "fatsawtooth",
-        count: 3,
-        spread: 20,
-      },
-      envelope: {
-        attack: 0.02,
-        decay: 0.8,
-        sustain: 0.1,
-        release: 1.5,
-      },
-      volume: -6,
-    }).connect(eq.current);
-
-    // DRUMS: Standardized percussive sound
-    // Reduced octaves and pitchDecay to keep the "body" consistent across the range
-    const drums = new Tone.PolySynth(Tone.MembraneSynth, {
-      octaves: 1.5,      // Reduced from 4 to keep the pitch shift subtle
-      pitchDecay: 0.02,  // Faster decay for a snappier, more consistent hit
-      envelope: {
-        attack: 0.001,
-        decay: 0.2,
-        sustain: 0,
-        release: 0.4
-      },
-      volume: 2
-    }).connect(eq.current);
-
-
-    instruments.current = { piano, guitar, drums };
-  }, []);
+    // Initialize default synths
+    Object.keys(selectedInstruments).forEach((cat) => {
+      const category = cat as CategoryType;
+      categorySynths.current[category] = createSynthForInstrument(
+        category,
+        selectedInstruments[category],
+      );
+    });
+  }, [selectedInstruments, createSynthForInstrument]);
 
   const startAudio = useCallback(async () => {
     try {
-      console.log("Attempting to start audio...");
       await Tone.start();
-
       if (Tone.getContext().state !== "running") {
         await Tone.getContext().resume();
       }
-
       initInstruments();
       setIsStarted(true);
-      console.log("Audio Context state:", Tone.getContext().state);
     } catch (error) {
       console.error("Failed to start audio:", error);
     }
   }, [initInstruments]);
 
   const triggerAttack = useCallback(
-    (note: string) => {
-      if (!isStarted || !instruments.current) return;
+    (category: CategoryType, note: string) => {
+      if (!isStarted || !categorySynths.current[category]) return;
 
-      // Velocity compensation based on note frequency
-      // Human ear perceives higher frequencies as louder.
-      // Lower notes (like C2) need slightly more velocity to feel equal.
-      const noteObj = new Tone.Frequency(note);
+      const noteObj = Tone.Frequency(note);
       const midi = noteObj.toMidi();
-
-      // Simple linear interpolation: Midi 36 (C2) -> Velocity 1.0, Midi 48 (C3) -> Velocity 0.8
-      // This makes bass notes slightly more "energetic"
       const velocity = Math.max(0.7, 1.2 - (midi - 36) * 0.03);
 
-      console.log(
-        `Triggering ${note} (${midi}) on ${currentInstrument} with velocity ${velocity.toFixed(2)}`,
-      );
-      instruments.current[currentInstrument].triggerAttack(
+      categorySynths.current[category]!.triggerAttack(
         note,
         Tone.now(),
         velocity,
       );
     },
-    [currentInstrument, isStarted],
+    [isStarted],
   );
 
   const triggerRelease = useCallback(
-    (note: string) => {
-      if (!isStarted || !instruments.current) return;
-      instruments.current[currentInstrument].triggerRelease(note);
+    (category: CategoryType, note: string) => {
+      if (!isStarted || !categorySynths.current[category]) return;
+      categorySynths.current[category]!.triggerRelease(note);
     },
-    [currentInstrument, isStarted],
+    [isStarted],
   );
 
-  const changeInstrument = useCallback((type: InstrumentType) => {
-    setCurrentInstrument(type);
-  }, []);
+  const changeInstrument = useCallback(
+    (category: CategoryType, instrument: string) => {
+      if (categorySynths.current[category]) {
+        categorySynths.current[category]!.dispose();
+      }
+      categorySynths.current[category] = createSynthForInstrument(
+        category,
+        instrument,
+      );
+      setSelectedInstruments((prev) => ({ ...prev, [category]: instrument }));
+    },
+    [createSynthForInstrument],
+  );
 
   useEffect(() => {
     return () => {
-      if (instruments.current) {
-        Object.values(instruments.current).forEach((inst) => inst.dispose());
-        instruments.current = null;
-      }
-      if (eq.current) {
-        eq.current.dispose();
-        eq.current = null;
-      }
-      if (limiter.current) {
-        limiter.current.dispose();
-        limiter.current = null;
-      }
+      Object.values(categorySynths.current).forEach((synth) =>
+        synth?.dispose(),
+      );
+      eq.current?.dispose();
+      limiter.current?.dispose();
     };
   }, []);
 
   return {
-    currentInstrument,
     isStarted,
     startAudio,
     triggerAttack,
     triggerRelease,
     changeInstrument,
+    selectedInstruments,
   };
 };

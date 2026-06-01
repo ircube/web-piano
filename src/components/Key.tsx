@@ -29,16 +29,24 @@ export const Key: React.FC<KeyProps> = ({
         onMouseUp();
       }}
       className={`
-        relative flex flex-col items-center justify-end w-14 h-48 m-1 rounded-b-lg border-2 border-gray-300 shadow-md cursor-pointer transition-all duration-75 select-none
+        relative flex flex-col items-center justify-end w-12 h-32 m-0.5 rounded-b-md border border-gray-700 shadow-lg cursor-pointer transition-all duration-75 select-none
         ${
           isPressed
-            ? "bg-blue-400 border-blue-500 transform translate-y-1 shadow-inner"
-            : "bg-white hover:bg-gray-100 active:bg-blue-200"
+            ? "bg-blue-500 border-blue-400 transform translate-y-0.5 shadow-inner"
+            : "bg-gray-800 hover:bg-gray-700 active:bg-blue-600"
         }
       `}
     >
-      <span className="text-gray-400 text-xs mb-4">{note}</span>
-      <span className="text-gray-800 font-bold mb-2">{label}</span>
+      <span
+        className={`text-[10px] mb-2 ${isPressed ? "text-blue-100" : "text-gray-500"}`}
+      >
+        {note}
+      </span>
+      <span
+        className={`font-bold mb-1 uppercase ${isPressed ? "text-white" : "text-gray-300"}`}
+      >
+        {label}
+      </span>
     </div>
   );
 };
